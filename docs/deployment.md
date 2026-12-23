@@ -23,7 +23,7 @@ npx eas build --profile preview --platform android    # APK للتجربة
 npx eas build --profile production --platform all
 npx eas submit --platform all
 ```
-متغيرات `EXPO_PUBLIC_*` و`EAS_PROJECT_ID` في بيئات EAS. أضف بيانات FCM V1 وAPNs قبل اختبار الإشعارات. خطوط أرقام الخريطة تُخدم من `EXPO_PUBLIC_SITE_URL/map-fonts`.
+متغيرات `EXPO_PUBLIC_*` في بيئات EAS. أضف بيانات FCM V1 وAPNs قبل اختبار الإشعارات. خطوط أرقام الخريطة تُخدم من `EXPO_PUBLIC_SITE_URL/map-fonts`.
 
 ## 4. فحص ما بعد النشر
 OTP حقيقي، حجز من هاتفين معاً، تحديث لحظي، رفع من الكاميرا، إشعار على جهاز، webhook المزود في وضعه التجريبي، وMFA للموظفين. ثم Supabase Advisors.
