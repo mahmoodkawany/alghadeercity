@@ -1,0 +1,17 @@
+export type Tone = 'success' | 'warning' | 'danger' | 'neutral' | 'info';
+type L = Record<string, [string, Tone]>;
+export const propertyStatus: L = { available: ['متاح', 'success'], reserved: ['محجوز مؤقتاً', 'warning'], sold: ['مباع', 'danger'], blocked: ['محجوب', 'neutral'] };
+export const reservationStatus: L = { temporary: ['حجز مؤقت', 'warning'], under_review: ['قيد المراجعة', 'info'], needs_changes: ['يحتاج تعديل', 'warning'], approved: ['مقبول', 'success'], rejected: ['مرفوض', 'danger'], expired: ['منتهي', 'neutral'], cancelled: ['ملغى', 'neutral'], contracted: ['متعاقد', 'success'] };
+export const contractStatus: L = { draft: ['مسودة', 'neutral'], pending_approval: ['بانتظار اعتماد الإدارة', 'warning'], issued: ['بانتظار قبول العميل', 'info'], accepted: ['قبله العميل', 'info'], active: ['نافذ', 'success'], completed: ['مسدد بالكامل', 'success'], cancelled: ['ملغى', 'neutral'] };
+export const paymentStatus: L = { initiated: ['بدأت', 'neutral'], pending: ['بانتظار التأكيد', 'warning'], confirmed: ['مؤكدة', 'success'], failed: ['فشلت', 'danger'], canceled: ['ملغاة', 'neutral'], refunded: ['مستردة', 'neutral'] };
+export const installmentStatus: L = { upcoming: ['قادم', 'neutral'], due: ['مستحق اليوم', 'warning'], partial: ['مدفوع جزئياً', 'info'], paid: ['مدفوع', 'success'], overdue: ['متأخر', 'danger'], waived: ['مُعفى', 'neutral'], void: ['ملغى', 'neutral'] };
+export const documentStatus: L = { pending: ['قيد المراجعة', 'warning'], accepted: ['مقبول', 'success'], approved: ['معتمد', 'success'], rejected: ['مرفوض', 'danger'], superseded: ['استُبدل', 'neutral'], archived: ['مؤرشف', 'neutral'] };
+export const ticketStatus: L = { open: ['جديدة', 'warning'], in_progress: ['قيد المعالجة', 'info'], waiting_customer: ['بانتظار العميل', 'neutral'], closed: ['مغلقة', 'neutral'] };
+export const campaignStatus: L = { scheduled: ['مجدولة', 'info'], sending: ['قيد الإرسال', 'warning'], sent: ['أُرسلت', 'success'], canceled: ['ملغاة', 'neutral'] };
+export const contentStatus: L = { draft: ['مسودة', 'neutral'], scheduled: ['مجدول', 'info'], published: ['منشور', 'success'], archived: ['مؤرشف', 'neutral'] };
+export const methodLabel: Record<string, string> = { cash: 'نقداً في المكتب', check: 'شيك', bank_transfer: 'تحويل بنكي', zaincash: 'ZainCash', mastercard: 'Mastercard', sandbox: 'دفع تجريبي (Sandbox)' };
+export const docTypeLabel: Record<string, string> = { national_id_front: 'البطاقة الوطنية الموحدة — الوجه', national_id_back: 'البطاقة الوطنية الموحدة — الظهر', residence_card: 'بطاقة السكن', other: 'مستمسك إضافي' };
+export const installmentKind: Record<string, string> = { down_payment: 'المقدمة', installment: 'قسط', full: 'كامل المبلغ' };
+export const ticketCategory: Record<string, string> = { reservation: 'الحجز', finance: 'الدفعات والأقساط', documents: 'المستمسكات والوثائق', account: 'الحساب', other: 'أخرى' };
+export const reservationEvent: Record<string, string> = { created: 'إنشاء الحجز', submitted: 'إرسال المستمسكات', approved: 'الموافقة على الحجز', needs_changes: 'طلب استكمال', rejected: 'رفض الحجز', expired: 'انتهاء المهلة', cancelled: 'إلغاء الحجز', extended: 'تمديد المهلة', contracted: 'إتمام التعاقد', contract_cancelled: 'إلغاء العقد' };
+export const label = (m: L, k: string | null | undefined): [string, Tone] => (k && m[k]) || [k ?? '—', 'neutral'];

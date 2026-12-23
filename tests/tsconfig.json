@@ -1,0 +1,1 @@
+{ "extends": "../packages/shared/tsconfig.json", "compilerOptions": { "module": "NodeNext", "moduleResolution": "NodeNext" }, "include": [".", "../supabase/functions/_shared"] }

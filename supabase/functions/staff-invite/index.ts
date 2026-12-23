@@ -1,0 +1,3 @@
+import { staffInvite } from '../_shared/handlers.ts';
+// @ts-ignore Deno متاح في بيئة Supabase Edge فقط
+Deno.serve(staffInvite((k: string) => Deno.env.get(k)));
