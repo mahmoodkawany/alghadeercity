@@ -4,7 +4,8 @@ import { StyleSheet } from 'react-native';
 import { boundsOf, facilityFill, fillByStatus, layersFC, mapColors, propertiesFC, type Bounds } from '@alghadeer/shared';
 import type { PlotMapProps } from './map-types';
 import { SITE } from './supabase';
-const FONT = ['IBM Plex Sans Arabic SemiBold'], style = { version: 8 as const, glyphs: `${SITE}/map-fonts/{fontstack}/{range}.pbf`, sources: {}, layers: [{ id: 'bg', type: 'background' as const, paint: { 'background-color': mapColors.ground } }] };
+// literal: المكتبة على Android تقرأ مصفوفة النصوص المجردة تعبيراً، فيضيع اسم الخط
+const FONT = ['literal', ['IBM Plex Sans Arabic SemiBold']] as never, style = { version: 8 as const, glyphs: `${SITE}/map-fonts/{fontstack}/{range}.pbf`, sources: {}, layers: [{ id: 'bg', type: 'background' as const, paint: { 'background-color': mapColors.ground } }] };
 const flat = ([[w, s], [e, n]]: Bounds): [number, number, number, number] => [w, s, e, n], light = ['match', ['get', 'status'], 'reserved', '#102D49', '#FFFFFF'] as never;
 export default function PlotMap({ properties, layers, selected, onSelect }: PlotMapProps) {
   const cam = useRef<CameraRef>(null), plots = useMemo(() => propertiesFC(properties) as unknown as GeoJSON.FeatureCollection, [properties]), base = useMemo(() => layersFC(layers) as unknown as GeoJSON.FeatureCollection, [layers]);
