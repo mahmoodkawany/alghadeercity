@@ -1,2 +1,2 @@
-import { fileAccess } from '../_shared/handlers.ts';
+import { fileAccess } from './handler.ts';
 Deno.serve(fileAccess((k: string) => Deno.env.get(k)));

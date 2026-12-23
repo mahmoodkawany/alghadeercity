@@ -1,2 +1,2 @@
-import { paymentWebhook } from '../_shared/handlers.ts';
+import { paymentWebhook } from './handler.ts';
 Deno.serve(paymentWebhook((k: string) => Deno.env.get(k)));

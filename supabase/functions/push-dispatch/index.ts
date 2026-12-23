@@ -1,2 +1,2 @@
-import { pushDispatch } from '../_shared/handlers.ts';
+import { pushDispatch } from './handler.ts';
 Deno.serve(pushDispatch((k: string) => Deno.env.get(k)));
