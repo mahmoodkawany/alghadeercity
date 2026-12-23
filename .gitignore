@@ -1,6 +1,6 @@
 node_modules/
 .next/
-dist/
+dist*/
 .expo/
 .env
 .env.local
@@ -11,3 +11,5 @@ next-env.d.ts
 android/
 ios/
 expo-env.d.ts
+apps/admin/public/maplibre/
+apps/mobile/public/maplibre

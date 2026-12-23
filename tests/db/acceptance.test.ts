@@ -84,7 +84,7 @@ test('5ج) الكتابة المباشرة على كل جدول مرفوضة ح�
 });
 test('5د) كل دالة SECURITY DEFINER تثبّت search_path، ولا تصل anon إلا للمسموح', async () => {
   assert.deepEqual((await pool.query(`select proname from pg_proc where pronamespace in ('public'::regnamespace,'app'::regnamespace) and prosecdef and not coalesce(array_to_string(proconfig,',') like '%search_path=%',false)`)).rows, []);
-  const a = (await pool.query(`select proname from pg_proc where pronamespace='public'::regnamespace and has_function_privilege('anon',oid,'execute') order by 1`)).rows.map((r) => r.proname); assert.deepEqual(a, ['track_property_view', 'verify_receipt']);
+  const a = (await pool.query(`select proname from pg_proc where pronamespace='public'::regnamespace and has_function_privilege('anon',oid,'execute') order by 1`)).rows.map((r) => r.proname); assert.deepEqual(a, ['server_now', 'track_property_view', 'verify_receipt']);
   for (const f of ['process_payment_webhook', 'claim_notification_jobs', 'complete_notification_jobs']) assert.equal((await pool.query(`select has_function_privilege('authenticated',oid,'execute') x from pg_proc where proname=$1`, [f])).rows[0].x, false);
   assert.deepEqual((await pool.query(`select c.relname from pg_class c where relnamespace='public'::regnamespace and relkind='v' and not coalesce(array_to_string(reloptions,',') like '%security_invoker=true%',false)`)).rows, []);
 });

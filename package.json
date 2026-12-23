@@ -1,8 +1,17 @@
 {
-  "name": "alghadeer-digital-city", "private": true, "version": "0.1.0", "type": "module",
-  "workspaces": ["apps/*", "packages/*"],
-  "engines": { "node": ">=22.18" },
+  "name": "alghadeer-digital-city",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
+    "postinstall": "node apps/admin/scripts-copy-worker.mjs",
     "db:reset": "tests/local/reset.sh",
     "dev:gateway": "node tests/local/gateway.ts",
     "dev:admin": "npm run dev -w @alghadeer/admin",
@@ -14,5 +23,14 @@
     "test:e2e": "node tests/e2e/run.ts",
     "build:admin": "npm run build -w @alghadeer/admin"
   },
-  "devDependencies": { "@types/node": "^22", "@types/pg": "^8", "pg": "^8", "typescript": "^5.9", "eslint": "^9", "typescript-eslint": "^8", "playwright-core": "^1" }
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/pg": "^8",
+    "eslint": "^9",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "pg": "^8",
+    "playwright-core": "^1",
+    "typescript": "^5.9",
+    "typescript-eslint": "^8"
+  }
 }

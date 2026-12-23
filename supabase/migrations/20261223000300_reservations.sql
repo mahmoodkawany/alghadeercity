@@ -324,3 +324,6 @@ begin
   insert into public.verification_reviews(request_id, decision, reason, reviewer_id) values (q, p_decision, coalesce(why, p_reason), auth.uid());
   perform app.audit(r.project_id, 'reservation.' || p_decision, 'reservation', r.id::text, r.code, to_jsonb(r.status), null, coalesce(why, p_reason));
 end $$;
+
+-- مرجع الوقت للعدادات: ساعة الخادم لا ساعة الهاتف
+create function public.server_now() returns timestamptz language sql stable set search_path = '' as $$ select now() $$;

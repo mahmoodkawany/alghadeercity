@@ -1,0 +1,18 @@
+// نسخة الويب للمعاينة والاختبار الآلي. Android وiOS يستعملان PlotMap.tsx الأصلي.
+import { Map as GLMap, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
+import { useEffect, useRef } from 'react';
+import { boundsOf, facilityFill, fillByStatus, layersFC, mapColors, propertiesFC } from '@alghadeer/shared';
+import type { PlotMapProps } from './map-types';
+setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
+export default function PlotMap(props: PlotMapProps) {
+  const el = useRef<HTMLDivElement>(null), map = useRef<GLMap | null>(null), ok = useRef(false), fit = useRef(false), last = useRef(props); last.current = props;
+  const sync = () => { const m = map.current, p = last.current; if (!m || !ok.current) return; (m.getSource('plots') as GeoJSONSource).setData(propertiesFC(p.properties)); (m.getSource('base') as GeoJSONSource).setData(layersFC(p.layers)); m.setFilter('sel', ['==', ['get', 'id'], p.selected ?? '']); if (!fit.current && p.properties.length) { const b = boundsOf(p.properties.map((x) => x.geometry)); if (b) { m.fitBounds(b, { padding: 14, animate: false }); fit.current = true; } } };
+  const focus = (duration: number) => { const p = last.current, x = p.properties.find((y) => y.id === p.selected), b = x && boundsOf([x.geometry]); if (b && ok.current) map.current?.fitBounds(b, { maxZoom: 18.2, padding: 70, duration }); };
+  useEffect(() => { const light = ['match', ['get', 'status'], 'reserved', '#102D49', '#FFFFFF'] as never, m = new GLMap({ container: el.current!, attributionControl: false, center: [0, 0], zoom: 15, dragRotate: false, style: { version: 8, sources: { base: { type: 'geojson', data: layersFC([]) }, plots: { type: 'geojson', data: propertiesFC([]) } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': mapColors.ground } }, { id: 'block', type: 'fill', source: 'base', filter: ['==', ['get', 'layer'], 'block'], paint: { 'fill-color': mapColors.block } }, { id: 'street', type: 'line', source: 'base', filter: ['==', ['get', 'layer'], 'street'], paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 1.3, 20, 80] } }, { id: 'fac', type: 'fill', source: 'base', filter: ['==', ['get', 'layer'], 'facility'], paint: { 'fill-color': facilityFill as never } }, { id: 'plots', type: 'fill', source: 'plots', paint: { 'fill-color': fillByStatus as never } }, { id: 'line', type: 'line', source: 'plots', paint: { 'line-color': '#fff', 'line-width': 1 } }, { id: 'sel', type: 'line', source: 'plots', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': mapColors.selected, 'line-width': 4 } }, { id: 'marks', type: 'symbol', source: 'plots', minzoom: 15.6, maxzoom: 17, layout: { 'text-field': ['get', 'mark'], 'text-size': 12, 'text-allow-overlap': true, 'text-font': ['sans-serif'] }, paint: { 'text-color': light } }, { id: 'label', type: 'symbol', source: 'plots', minzoom: 17, layout: { 'text-field': ['get', 'label'], 'text-size': ['interpolate', ['linear'], ['zoom'], 17, 9, 19, 17], 'text-allow-overlap': true, 'text-font': ['sans-serif'] }, paint: { 'text-color': light } }] } });
+    map.current = m; m.on('load', () => { ok.current = true; sync(); focus(0); }); m.on('click', 'plots', (e) => { const f = e.features?.[0]; if (f) last.current.onSelect(String(f.properties.id)); }); return () => { ok.current = false; fit.current = false; m.remove(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(sync, [props.properties, props.layers, props.selected]);
+  useEffect(() => focus(400), [props.selected]);
+  return <div ref={el} style={{ position: 'absolute', inset: 0 }} role="application" aria-label="خريطة القطع" />;
+}

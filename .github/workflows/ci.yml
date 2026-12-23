@@ -1,0 +1,20 @@
+name: CI
+on: { push: { branches: [main] }, pull_request: {} }
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db: { image: 'postgis/postgis:17-3.5', env: { POSTGRES_PASSWORD: postgres }, ports: ['5432:5432'], options: '--health-cmd pg_isready --health-interval 5s --health-retries 20' }
+    env: { PGHOST: 127.0.0.1, PGPASSWORD: postgres, NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321', NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder, EXPO_PUBLIC_SUPABASE_URL: 'http://localhost:54321', EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder, EXPO_PUBLIC_PROJECT_ID: 00000000-0000-4000-8000-000000000001, EXPO_NO_TELEMETRY: '1' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run test:db
+      - run: npm run build:admin
+      - run: npm run export:android -w @alghadeer/mobile -- --output-dir dist-android

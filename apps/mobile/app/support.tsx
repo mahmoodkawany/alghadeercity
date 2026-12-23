@@ -1,0 +1,15 @@
+import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Linking, View } from 'react-native';
+import { colors as c, dateAr, ticketCategory, ticketStatus, type Ticket } from '@alghadeer/shared';
+import { useAct, useSession } from '@/session';
+import { PROJECT, rpc, supabase } from '@/supabase';
+import { Badge, Button, Card, Chip, Input, Screen, T } from '@/ui';
+export default function Support() {
+  const { session, settings } = useSession(), uid = session?.user.id, r = useRouter(), { act, busy } = useAct(), [open, setOpen] = useState(false), [cat, setCat] = useState('finance'), [sub, setSub] = useState(''), [body, setBody] = useState(''), [faq, setFaq] = useState<string | null>(null);
+  const q = useQuery({ queryKey: ['my', 'tickets', uid], enabled: !!uid, queryFn: async () => ((await supabase.from('v_tickets').select('*').eq('customer_id', uid!).order('updated_at', { ascending: false })).data ?? []) as Ticket[] }), f = useQuery({ queryKey: ['catalog', 'faq'], queryFn: async () => (await supabase.from('faq_items').select('*').eq('project_id', PROJECT).order('sort')).data ?? [] }), wa = String(settings['contact.whatsapp'] ?? '').replace(/\D/g, ''), tel = String(settings['contact.phone'] ?? '');
+  return <Screen title="المساعدة">{open ? <Card style={{ gap: 14 }}><T w="b" size={17}>تذكرة جديدة</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{Object.entries(ticketCategory).map(([k, t]) => <Chip key={k} title={t} on={cat === k} onPress={() => setCat(k)} />)}</View><Input label="الموضوع" value={sub} onChangeText={setSub} maxLength={200} /><Input label="التفاصيل" value={body} onChangeText={setBody} multiline maxLength={4000} /><Button title="إرسال التذكرة" busy={busy} disabled={sub.trim().length < 3 || !body.trim()} onPress={async () => { const id = await act(() => rpc<string>('create_ticket', { p_project: PROJECT, p_category: cat, p_subject: sub, p_body: body })); if (id) { setOpen(false); setSub(''); setBody(''); r.push(`/ticket/${id}`); } }} /><Button title="إلغاء" variant="ghost" onPress={() => setOpen(false)} /></Card> : <Button title="إنشاء تذكرة جديدة" onPress={() => (session ? setOpen(true) : r.push('/login'))} />}
+    {wa !== '' && <Button title="مراسلة الإدارة على واتساب" variant="ghost" onPress={() => Linking.openURL(`https://wa.me/${wa}`)} />}{tel !== '' && <Button title={`اتصال ${tel}`} variant="ghost" onPress={() => Linking.openURL(`tel:${tel}`)} />}{!!q.data?.length && <T w="b" size={17}>طلباتي</T>}{q.data?.map((t) => <Card key={t.id} onPress={() => r.push(`/ticket/${t.id}`)}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><T w="s" style={{ flex: 1 }}>{t.subject}</T><Badge map={ticketStatus} value={t.status} /></View><T size={13} color={c.muted}>{t.code}، {dateAr(t.updated_at)}</T></Card>)}
+    <T w="b" size={17}>الأسئلة الشائعة</T>{f.data?.map((x) => <Card key={x.id} onPress={() => setFaq(faq === x.id ? null : x.id)}><T w="s">{x.question}</T>{faq === x.id && <T color={c.muted} style={{ marginTop: 6 }}>{x.answer}</T>}</Card>)}</Screen>;
+}

@@ -9,6 +9,7 @@
   --color-ok: #1D7A53; --color-ok-bg: #E4F2EB; --color-warn: #7D5B0C; --color-warn-bg: #FBF0D6; --color-bad: #A63D2F; --color-bad-bg: #F9E5E1; --color-info: #24527A; --color-info-bg: #E3ECF5; --color-soft: #EEF2F5;
 }
 body { background: var(--color-bg); color: var(--color-navy); }
+select { appearance: none; padding-inline-end: 2.25rem !important; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%235B6B7A' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat left .85rem center; }
 :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; border-radius: 6px; }
 button, select, [role=button] { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .5; }
 .n { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }

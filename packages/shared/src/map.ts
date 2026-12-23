@@ -5,7 +5,7 @@ export type FC = { type: 'FeatureCollection'; features: { type: 'Feature'; id?: 
 /** رمز إلى جانب اللون كي لا تعتمد الحالة على اللون وحده */
 export const statusSymbol: Record<string, string> = { available: '', reserved: '•', sold: '×', blocked: '–' };
 export function propertiesFC(list: MapProperty[], heat?: Map<string, number>): FC {
-  return { type: 'FeatureCollection', features: list.filter((p) => p.geometry).map((p) => ({ type: 'Feature', properties: { id: p.id, number: p.number, status: p.status, label: `${p.number}${statusSymbol[p.status] ? ` ${statusSymbol[p.status]}` : ''}`, heat: heat?.get(p.street_id ?? '') ?? 0 }, geometry: p.geometry as never })) };
+  return { type: 'FeatureCollection', features: list.filter((p) => p.geometry).map((p) => ({ type: 'Feature', properties: { id: p.id, number: p.number, status: p.status, mark: statusSymbol[p.status], label: `${p.number}${statusSymbol[p.status] ? `\n${statusSymbol[p.status]}` : ''}`, heat: heat?.get(p.street_id ?? '') ?? 0 }, geometry: p.geometry as never })) };
 }
 export const layersFC = (l: MapLayer[]): FC => ({ type: 'FeatureCollection', features: l.map((x) => ({ type: 'Feature', properties: { layer: x.layer, name: x.name, kind: x.kind ?? '' }, geometry: x.geometry as never })) });
 export const fillByStatus = ['match', ['get', 'status'], 'available', colors.available, 'reserved', colors.reserved, 'sold', colors.sold, colors.blocked];
