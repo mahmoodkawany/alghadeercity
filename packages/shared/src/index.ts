@@ -4,3 +4,4 @@ export * from './format.ts';
 export * from './labels.ts';
 export * from './types.ts';
 export * from './geo.ts';
+export * from './map.ts';

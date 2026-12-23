@@ -383,3 +383,10 @@ begin
       'due_this_month', coalesce((select sum(b) from bal where due_date between date_trunc('month', t)::date and (date_trunc('month', t) + interval '1 month - 1 day')::date),0),
       'series', coalesce((select jsonb_agg(jsonb_build_object('bucket', m::date, 'amount', coalesce((select sum(amt) from mv where date_trunc('month', d) = m),0)) order by m) from generate_series(date_trunc('month', p_from::timestamp), date_trunc('month', p_to::timestamp), interval '1 month') m),'[]'))) ;
 end $$;
+
+-- كل تصدير يُسجل، والتسجيل نفسه هو فحص الصلاحية
+create function public.log_export(p_project uuid, p_report text, p_filters jsonb) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.require_perm(p_project, 'payments.export');
+  perform app.audit(p_project, 'report.exported', 'report', p_report, p_report, null, p_filters);
+end $$;

@@ -1,0 +1,42 @@
+'use client';
+import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useState } from 'react';
+import { countdown, dateTimeAr, docTypeLabel, documentStatus, errorMessage, isoDate, money, num, reservationEvent, reservationStatus, type Reservation, type ReservationEvent, type VerificationDoc } from '@alghadeer/shared';
+import { useAction, useApp, useToast } from '@/components/app';
+import { ServerTable } from '@/components/table';
+import { Badge, Button, Card, Dialog, Form, PageHead, Rows, Skeleton } from '@/components/ui';
+import { openFile, rpc, supabase } from '@/lib/supabase';
+export default function Reservations() {
+  const [sel, setSel] = useState<string | null>(null);
+  return <><PageHead title="الحجوزات" sub="مراجعة المستمسكات وتدقيق طلبات الحجز" /><Card><ServerTable<Reservation> view="v_reservations" order="-created_at" search={['code', 'property_number', 'customer_name', 'customer_phone']} searchLabel="الاسم أو الهاتف أو القطعة" filters={[{ key: 'status', label: 'الحالة', options: Object.entries(reservationStatus).map(([k, [t]]) => [k, t]) }]} onRow={(r) => setSel(r.id)}
+    columns={[{ key: 'code', label: 'الحجز', sort: true }, { key: 'customer_name', label: 'العميل' }, { key: 'property_number', label: 'القطعة', sort: true, cell: (r) => `${r.property_number} / ${r.block_name}` }, { key: 'price_snapshot', label: 'السعر المثبت', sort: true, cell: (r) => money(r.price_snapshot, r.currency) }, { key: 'expires_at', label: 'المهلة', sort: true, cell: (r) => dateTimeAr(r.expires_at) }, { key: 'status', label: 'الحالة', cell: (r) => <Badge map={reservationStatus} value={r.status} /> }]} /></Card>
+    <Dialog open={!!sel} onClose={() => setSel(null)} title="مراجعة الحجز" wide>{sel && <Detail id={sel} />}</Dialog></>;
+}
+function Detail({ id }: { id: string }) {
+  const { can } = useApp(), run = useAction(), toast = useToast(), [act, setAct] = useState<string | null>(null);
+  const q = useQuery({ queryKey: ['res', id], queryFn: async () => {
+    const r = await supabase.from('v_reservations').select('*').eq('id', id).single(); if (r.error) throw r.error;
+    const [e, vr] = await Promise.all([supabase.from('reservation_events').select('*').eq('reservation_id', id).order('created_at'), supabase.from('verification_requests').select('id,customer_note').eq('reservation_id', id)]);
+    const req = vr.data?.[0], d = req ? await supabase.from('verification_documents').select('*').eq('request_id', req.id).order('created_at') : null;
+    return { r: r.data as Reservation, events: (e.data ?? []) as ReservationEvent[], docs: (d?.data ?? []) as VerificationDoc[], note: req?.customer_note as string | undefined, now: Date.now() }; } });
+  if (q.error) return <p className="text-bad">{errorMessage(q.error)}</p>; if (!q.data) return <Skeleton h={300} />;
+  const { r, events, docs, note, now } = q.data, late = r.expires_at && new Date(r.expires_at).getTime() < now;
+  const go = async (fn: () => Promise<unknown>, m: string) => { if (await run(fn, m)) setAct(null); }, reason = { name: 'reason', label: 'السبب (يظهر للعميل)', type: 'textarea' as const };
+  const review = (p_decision: string, p_reason?: string) => rpc('review_reservation', { p_reservation: id, p_decision, p_reason: p_reason ?? null });
+  const forms: Record<string, React.ReactNode> = {
+    needs: <Form fields={[reason]} submit="طلب الاستكمال" onSubmit={(v) => go(() => review('needs_changes', v.reason), 'أُرسل طلب الاستكمال')} />,
+    reject: <Form danger fields={[reason]} submit="رفض الحجز وتحرير القطعة" onSubmit={(v) => go(() => review('reject', v.reason), 'رُفض الحجز وعادت القطعة متاحة')} />,
+    extend: <Form fields={[{ name: 'h', label: 'التمديد (ساعة)', type: 'number', min: 1, initial: 24 }, { ...reason, label: 'السبب' }]} submit="تمديد" onSubmit={(v) => go(() => rpc('extend_reservation', { p_reservation: id, p_hours: v.h, p_reason: v.reason }), 'مُدد الحجز')} />,
+    cancel: <Form danger fields={[reason]} submit="إلغاء الحجز" onSubmit={(v) => go(() => rpc('cancel_reservation', { p_reservation: id, p_reason: v.reason }), 'أُلغي الحجز')} />,
+    contract: <Form fields={[{ name: 'mode', label: 'طريقة الدفع', type: 'select', options: [['installments', 'تقسيط'], ['full', 'دفع كامل']], initial: 'installments' }, { name: 'down', label: 'المقدمة', type: 'number', min: 0, initial: Math.round(r.price_snapshot / 5) }, { name: 'count', label: 'عدد الأقساط', type: 'number', min: 0, initial: 24 }, { name: 'freq', label: 'قسط كل (شهر)', type: 'number', min: 1, initial: 1 }, { name: 'first', label: 'استحقاق أول قسط (أو الدفع الكامل)', type: 'date', initial: isoDate(new Date(now + 30 * 864e5)) }]} submit="إنشاء مسودة العقد" onSubmit={(v) => go(() => rpc('create_contract', { p_reservation: id, p_mode: v.mode, p_down: v.mode === 'full' ? 0 : v.down, p_count: v.mode === 'full' ? 0 : v.count, p_frequency: v.freq, p_first_due: v.first }), 'أُنشئت مسودة العقد')} /> };
+  const bt = (k: string, t: string, v: 'ghost' | 'danger' | 'gold' = 'ghost') => <Button key={k} variant={v} onClick={() => setAct(act === k ? null : k)}>{t}</Button>;
+  return <div className="grid gap-5"><div className="flex items-center justify-between"><b className="n text-lg">{r.code}</b><Badge map={reservationStatus} value={r.status} /></div>
+    <Rows items={[['العميل', r.customer_name ?? 'محجوب'], ['الهاتف', <span key="p" dir="ltr">{r.customer_phone ?? '—'}</span>], ['القطعة', `${r.property_number}، قطاع ${r.block_name}، ${r.street_name ?? ''}، ${num(r.area_sqm)} م²`], ['السعر المثبت', money(r.price_snapshot, r.currency)], ['المهلة', r.expires_at ? `${dateTimeAr(r.expires_at)}${late ? ' (انقضت)' : ` (باقٍ ${countdown(new Date(r.expires_at).getTime() - now)})`}` : '—'], ['الموظف المكلّف', r.assigned_name ?? '—'], ['المصدر', r.source === 'manual' ? 'حجز يدوي' : 'التطبيق']]} />
+    {docs.length > 0 && <div><h3 className="mb-2 font-bold">المستمسكات</h3><ul className="divide-y divide-line rounded-lg border border-line">{docs.map((d) => <li key={d.id} className="flex flex-wrap items-center gap-2 p-3"><span className="grow">{docTypeLabel[d.doc_type]} <Badge map={documentStatus} value={d.status} />{d.reject_reason && <span className="block text-sm text-bad">{d.reject_reason}</span>}</span><Button small variant="ghost" onClick={() => openFile('verification', d.id).catch((e) => toast(errorMessage(e), true))}>معاينة</Button>{can('verification.review') && r.status === 'under_review' && d.status === 'pending' && <><Button small onClick={() => run(() => rpc('review_document', { p_document: d.id, p_accept: true }), 'قُبل المستمسك')}>قبول</Button><RejectDoc id={d.id} /></>}</li>)}</ul></div>}
+    {note && <p><b>ملاحظة العميل:</b> {note}</p>}
+    <div className="flex flex-wrap gap-2">{can('reservations.approve') && r.status === 'under_review' && <><Button onClick={() => go(() => review('approve'), 'اعتُمد الحجز')}>الموافقة على الحجز</Button>{bt('needs', 'طلب استكمال')}{bt('reject', 'رفض', 'danger')}</>}{can('contracts.create') && r.status === 'approved' && !r.contract_id && bt('contract', 'إنشاء العقد', 'gold')}{r.contract_id && can('contracts.read') && <Link className="rounded-lg border border-line px-4 py-2.5 font-semibold" href={`/contracts?id=${r.contract_id}`}>فتح العقد {r.contract_code}</Link>}{can('reservations.extend') && ['temporary', 'needs_changes', 'approved'].includes(r.status) && bt('extend', 'تمديد')}{can('reservations.cancel') && ['temporary', 'needs_changes', 'under_review', 'approved'].includes(r.status) && !r.contract_id && bt('cancel', 'إلغاء الحجز', 'danger')}</div>
+    {act && <div className="rounded-lg border border-line p-4">{forms[act]}</div>}
+    <div><h3 className="mb-2 font-bold">السجل</h3><ol className="grid gap-2">{events.map((e) => <li key={e.id} className="flex gap-3"><span className="n w-44 shrink-0 text-muted">{dateTimeAr(e.created_at)}</span><span>{reservationEvent[e.event] ?? e.event}{e.note && `: ${e.note}`}</span></li>)}</ol></div></div>;
+}
+function RejectDoc({ id }: { id: string }) { const [o, setO] = useState(false), run = useAction(); return o ? <div className="w-full"><Form danger fields={[{ name: 'docreason', label: 'سبب الرفض (يظهر للعميل)' }]} submit="رفض المستمسك" onSubmit={async (v) => { if (await run(() => rpc('review_document', { p_document: id, p_accept: false, p_reason: v.docreason }), 'رُفض المستمسك')) setO(false); }} /></div> : <Button small variant="danger" onClick={() => setO(true)}>رفض</Button>; }

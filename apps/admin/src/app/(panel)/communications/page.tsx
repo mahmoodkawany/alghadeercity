@@ -1,0 +1,18 @@
+'use client';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { campaignStatus, dateTimeAr, errorMessage, num } from '@alghadeer/shared';
+import { useAction, useApp, useToast } from '@/components/app';
+import { ServerTable } from '@/components/table';
+import { Badge, Button, Card, Form, PageHead, Rows } from '@/components/ui';
+import { rpc, supabase } from '@/lib/supabase';
+interface C { id: string; title: string; recipients: number | null; status: string; scheduled_at: string }
+const auds: [string, string][] = [['all', 'كل العملاء'], ['owners', 'أصحاب العقود النافذة'], ['overdue', 'أصحاب الأقساط المتأخرة'], ['block', 'أصحاب العقارات في قطاع']];
+export default function Communications() {
+  const { project } = useApp(), run = useAction(), toast = useToast(), [pv, setPv] = useState<{ v: Record<string, any>; a: object; n: number } | null>(null), [k, setK] = useState(0), b = useQuery({ queryKey: ['blk', project.id], queryFn: async () => (await supabase.from('blocks').select('id,name').eq('project_id', project.id).order('name')).data ?? [] });
+  const send = async () => { if (pv && await run(() => rpc('create_campaign', { p_project: project.id, p_title: pv.v.title, p_body: pv.v.body, p_audience: pv.a, p_expected: pv.n, p_scheduled_at: pv.v.at ? new Date(`${pv.v.at}:00+03:00`).toISOString() : null }), pv.v.at ? 'جُدولت الحملة' : 'أُضيفت الحملة إلى طابور الإرسال')) { setPv(null); setK(k + 1); } };
+  return <><PageHead title="الإشعارات والحملات" sub="يُحفظ الإشعار في صندوق كل مستلم، ويُرسل Push لمن سجّل جهازه" /><div className="grid items-start gap-5 xl:grid-cols-[380px_1fr]"><Card title={pv ? 'مراجعة قبل الإرسال' : 'إشعار جديد'}>
+    {pv && <div className="grid gap-4"><div className="rounded-lg bg-bg p-4"><b>{pv.v.title}</b><p>{pv.v.body}</p></div><Rows items={[['الجمهور', auds.find(([x]) => x === pv.v.aud)?.[1]], ['المستلمون', num(pv.n)], ['الموعد', pv.v.at ? dateTimeAr(`${pv.v.at}:00+03:00`) : 'الآن']]} /><div className="flex gap-2"><Button disabled={!pv.n} onClick={send}>{pv.n ? `إرسال إلى ${num(pv.n)} عميل` : 'لا يوجد مستلمون'}</Button><Button variant="ghost" onClick={() => setPv(null)}>تعديل</Button></div></div>}
+    <div hidden={!!pv}><Form key={k} fields={[{ name: 'title', label: 'العنوان' }, { name: 'body', label: 'النص', type: 'textarea' }, { name: 'aud', label: 'الجمهور', type: 'select', options: auds }, { name: 'block', label: 'القطاع', type: 'select', optional: true, options: b.data?.map((x) => [x.id, x.name]), hint: 'عند اختيار جمهور القطاع' }, { name: 'at', label: 'موعد الإرسال', type: 'datetime-local', optional: true }]} submit="معاينة المستلمين" onSubmit={async (v) => { const a = { type: v.aud, ...(v.aud === 'block' ? { block_id: v.block || null } : {}) }; try { setPv({ v, a, n: await rpc<number>('preview_campaign', { p_project: project.id, p_audience: a }) }); } catch (e) { toast(errorMessage(e), true); } }} /></div></Card>
+    <Card title="الحملات السابقة"><ServerTable<C> view="notification_campaigns" order="-created_at" empty="لم تُرسل أي حملة بعد." columns={[{ key: 'title', label: 'الحملة' }, { key: 'recipients', label: 'المستلمون', cell: (c) => num(c.recipients) }, { key: 'scheduled_at', label: 'الموعد', sort: true, cell: (c) => dateTimeAr(c.scheduled_at) }, { key: 'status', label: 'الحالة', cell: (c) => <Badge map={campaignStatus} value={c.status} /> }, { key: 'id', label: 'الإجراء', cell: (c) => c.status === 'scheduled' && <Button small variant="danger" onClick={() => run(() => rpc('cancel_campaign', { p_campaign: c.id }), 'أُلغيت الحملة')}>إلغاء</Button> }]} /></Card></div></>;
+}

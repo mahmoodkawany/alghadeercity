@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --color-navy: #102D49; --color-navy-soft: #2A4A63; --color-gold: #C49A55; --color-gold-ink: #7A5A22; --color-bg: #F5F7FA; --color-line: #DFE5EA; --color-muted: #5B6B7A;
+  --color-ok: #1D7A53; --color-ok-bg: #E4F2EB; --color-warn: #7D5B0C; --color-warn-bg: #FBF0D6; --color-bad: #A63D2F; --color-bad-bg: #F9E5E1; --color-info: #24527A; --color-info-bg: #E3ECF5; --color-soft: #EEF2F5;
+}
+body { background: var(--color-bg); color: var(--color-navy); }
+:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; border-radius: 6px; }
+button, select, [role=button] { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .5; }
+.n { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+dialog::backdrop { background: rgb(16 45 73 / .45); }
+.maplibregl-map { font-family: var(--font-sans); }
+@media print { .no-print { display: none !important; } body { background: #fff; } @page { margin: 14mm; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

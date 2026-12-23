@@ -45,6 +45,7 @@ async function select(c: pg.PoolClient, table: string, q: URLSearchParams, count
   const vals: unknown[] = [], where: string[] = [];
   for (const [k, v] of q) {
     if (['select', 'order', 'limit', 'offset'].includes(k)) continue;
+    if (k === 'or') { where.push(`(${v.slice(1, -1).split(',').map((x) => { const [a, o, ...r] = x.split('.'); vals.push(r.join('.').replaceAll('*', '%').replaceAll('"', '')); return `${id(a!)}::text ${ops[o!]} $${vals.length}`; }).join(' or ')})`); continue; }
     let [op, ...rest] = v.split('.'); let val = rest.join('.'); const neg = op === 'not'; if (neg) { [op, ...rest] = val.split('.'); val = rest.join('.'); }
     let s: string;
     if (op === 'is') s = `${id(k)} is ${val === 'null' ? 'null' : val === 'true' ? 'true' : 'false'}`;

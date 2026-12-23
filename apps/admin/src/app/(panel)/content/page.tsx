@@ -1,0 +1,16 @@
+'use client';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { contentStatus, dateAr, dateTimeAr, isoDate, type ProgressReport, type ProjectUpdate } from '@alghadeer/shared';
+import { useAction, useApp } from '@/components/app';
+import { ServerTable } from '@/components/table';
+import { Badge, Button, Card, Dialog, Form, PageHead } from '@/components/ui';
+import { rpc, supabase } from '@/lib/supabase';
+export default function Content() {
+  const { project } = useApp(), run = useAction(), [ed, setEd] = useState<ProjectUpdate | 'new' | null>(null), [pr, setPr] = useState(false), ph = useQuery({ queryKey: ['phases', project.id], queryFn: async () => (await supabase.from('project_phases').select('*').eq('project_id', project.id)).data ?? [] }), e = ed === 'new' ? null : ed;
+  return <><PageHead title="الأخبار ونسب الإنجاز" sub="ما يُنشر هنا يظهر في التطبيق"><Button variant="ghost" onClick={() => setPr(true)}>تسجيل نسبة إنجاز</Button><Button onClick={() => setEd('new')}>خبر جديد</Button></PageHead>
+    <Card title="الأخبار"><ServerTable<ProjectUpdate> view="project_updates" order="-created_at" onRow={setEd} filters={[{ key: 'status', label: 'الحالة', options: Object.entries(contentStatus).map(([k, [t]]) => [k, t]) }]} columns={[{ key: 'title', label: 'العنوان' }, { key: 'publish_at', label: 'النشر', sort: true, cell: (u) => dateTimeAr(u.publish_at) }, { key: 'status', label: 'الحالة', cell: (u) => <Badge map={contentStatus} value={u.status} /> }]} /></Card>
+    <Card title="نسب الإنجاز المسجلة" className="mt-5"><ServerTable<ProgressReport> view="progress_reports" order="-measured_on" columns={[{ key: 'title', label: 'العمل' }, { key: 'percent', label: 'النسبة', cell: (p) => `${p.percent}%` }, { key: 'measured_on', label: 'التاريخ', cell: (p) => dateAr(p.measured_on) }]} /></Card>
+    <Dialog open={!!ed} onClose={() => setEd(null)} title={e ? 'تعديل الخبر' : 'خبر جديد'}>{ed && <Form fields={[{ name: 'title', label: 'العنوان', initial: e?.title }, { name: 'body', label: 'النص', type: 'textarea', rows: 5, initial: e?.body }, { name: 'status', label: 'الحالة', type: 'select', options: Object.entries(contentStatus).map(([k, [t]]) => [k, t]), initial: e?.status ?? 'draft' }, { name: 'at', label: 'موعد النشر', type: 'datetime-local', optional: true, hint: 'مطلوب للخبر المجدول' }]} submit="حفظ الخبر" onSubmit={async (v) => { if (await run(() => rpc('save_project_update', { p_project: project.id, p_id: e?.id ?? null, p_title: v.title, p_body: v.body, p_status: v.status, p_publish_at: v.at ? new Date(`${v.at}:00+03:00`).toISOString() : e?.publish_at ?? null }), 'حُفظ الخبر')) setEd(null); }} />}</Dialog>
+    <Dialog open={pr} onClose={() => setPr(false)} title="نسبة إنجاز رسمية"><Form fields={[{ name: 'phase', label: 'المرحلة', type: 'select', options: ph.data?.map((x) => [x.id, x.name]) }, { name: 'title', label: 'العمل', hint: 'مثل: شبكات الخدمات' }, { name: 'percent', label: 'النسبة', type: 'number', min: 0 }, { name: 'date', label: 'تاريخ القياس', type: 'date', initial: isoDate() }]} submit="تسجيل" onSubmit={async (v) => { if (await run(() => rpc('save_progress', { p_project: project.id, p_phase: v.phase, p_title: v.title, p_percent: v.percent, p_date: v.date }), 'سُجلت النسبة')) setPr(false); }} /></Dialog></>;
+}
