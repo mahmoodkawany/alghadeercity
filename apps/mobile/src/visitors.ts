@@ -1,0 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
+import type { Approval, VisitorPass } from '@alghadeer/shared';
+import { useSession } from '@/session';
+import { PROJECT, rpc, supabase } from '@/supabase';
+export interface Place { id: string; number: string; block_name: string; street_name: string | null }
+export const usePlaces = () => { const uid = useSession().session?.user.id; return useQuery({ queryKey: ['my', 'visit-places', uid], enabled: !!uid, queryFn: () => rpc<Place[]>('my_visit_places') }); };
+export const usePasses = () => { const uid = useSession().session?.user.id; return useQuery({ queryKey: ['my', 'passes', uid], enabled: !!uid, refetchInterval: 30_000, queryFn: async () => { const { data, error } = await supabase.from('v_visitor_passes').select('*').eq('project_id', PROJECT).eq('requester_id', uid!).order('created_at', { ascending: false }).limit(100); if (error) throw error; return data as VisitorPass[]; } }); };
+export const useApprovals = () => { const uid = useSession().session?.user.id; return useQuery({ queryKey: ['my', 'approvals', uid], enabled: !!uid, refetchInterval: 15_000, queryFn: async () => { const { data, error } = await supabase.from('v_approvals').select('*').eq('project_id', PROJECT).order('created_at', { ascending: false }).limit(50); if (error) throw error; return data as Approval[]; } }); };
+export const useInsideWalkins = () => { const uid = useSession().session?.user.id; return useQuery({ queryKey: ['my', 'walkins-inside', uid], enabled: !!uid, refetchInterval: 30_000, queryFn: async () => { const { data, error } = await supabase.from('v_access_logs').select('id,visitor_name,visitors,at,property_number,gate_name').eq('project_id', PROJECT).eq('direction', 'in').eq('inside', true).is('pass_id', null).limit(50); if (error) throw error; return data as { id: string; visitor_name: string; visitors: number; at: string; property_number: string; gate_name: string }[]; } }); };
+export const passBucket = (p: VisitorPass) => (p.inside ? 'inside' : ['cancelled', 'rejected', 'expired'].includes(p.state) ? 'dead' : p.state === 'used' ? 'past' : 'next');
