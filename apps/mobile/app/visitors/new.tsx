@@ -9,10 +9,11 @@ import { PROJECT, rpc, supabase } from '@/supabase';
 import { Button, Chip, Empty, Input, Notice, Screen, Skeleton, T } from '@/ui';
 import { usePlaces } from '@/visitors';
 const hours = [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
+const lens: [number, string][] = [[2, 'لساعتين'], [4, '4 ساعات'], [8, '8 ساعات'], [24, 'يوم'], [72, '3 أيام'], [168, 'أسبوع']];
 const Wrap = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View>;
 export default function NewPass() {
   const r = useRouter(), { act, busy } = useAct(), places = usePlaces();
-  const [prop, setProp] = useState(''), [type, setType] = useState('family'), [name, setName] = useState(''), [phone, setPhone] = useState(''), [n, setN] = useState('1'), [plate, setPlate] = useState(''), [from, setFrom] = useState(''), [to, setTo] = useState(''), [gate, setGate] = useState(''), [multi, setMulti] = useState(false), [note, setNote] = useState('');
+  const [prop, setProp] = useState(''), [type, setType] = useState('family'), [name, setName] = useState(''), [phone, setPhone] = useState(''), [n, setN] = useState('1'), [plate, setPlate] = useState(''), [from, setFrom] = useState(''), [to, setTo] = useState(''), [gate, setGate] = useState(''), [multi, setMulti] = useState(false), [note, setNote] = useState(''), [now, setNow] = useState('');
   const gates = useQuery({ queryKey: ['my', 'gates'], queryFn: async () => { const { data, error } = await supabase.from('compound_gates').select('id,name,number').eq('project_id', PROJECT).eq('is_open', true).order('number'); if (error) throw error; return data; } });
   const policy = useQuery({ queryKey: ['my', 'visit-policy'], queryFn: async () => (await supabase.from('visitor_policies').select('allow_multi_entry,review_above_persons,review_all').eq('project_id', PROJECT).maybeSingle()).data });
   const pid = prop || (places.data?.[0]?.id ?? ''), count = Number(n), ordered = !!from && !!to && new Date(to) > new Date(from), recurring = type === 'recurring';
@@ -26,8 +27,8 @@ export default function NewPass() {
     <Input label="رقم هاتف الزائر (عند الحاجة)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={20} ltr />
     <Input label="عدد الأشخاص" value={n} onChangeText={(v) => setN(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={3} />
     <Input label="رقم السيارة (اختياري)" value={plate} onChangeText={setPlate} maxLength={30} />
-    <T w="m">بداية الزيارة</T><WhenPicker value={from} onChange={setFrom} hours={hours} count={14} />
-    <T w="m">نهاية الزيارة</T><WhenPicker value={to} onChange={setTo} hours={hours} count={recurring ? 30 : 14} />
+    <T w="m">بداية الزيارة</T><Wrap><Chip title="من الآن" on={now !== '' && from === now} onPress={() => { const x = new Date().toISOString(); setNow(x); setFrom(x); }} /></Wrap><WhenPicker value={from === now ? '' : from} onChange={setFrom} hours={hours} count={14} />
+    <T w="m">نهاية الزيارة</T>{!!from && <Wrap>{lens.map(([h, t]) => { const x = new Date(new Date(from).getTime() + h * 36e5).toISOString(); return <Chip key={h} title={t} on={to === x} onPress={() => setTo(x)} />; })}</Wrap>}<WhenPicker value={to.endsWith('Z') ? '' : to} onChange={setTo} hours={hours} count={recurring ? 30 : 14} />
     {!!from && !!to && !ordered && <Notice tone="danger">وقت النهاية يجب أن يكون بعد البداية.</Notice>}
     <T w="m">البوابة المسموحة</T><Wrap><Chip title="كل البوابات" on={!gate} onPress={() => setGate('')} />{gates.data?.map((g) => <Chip key={g.id} title={g.name} on={gate === g.id} onPress={() => setGate(g.id)} />)}</Wrap>
     {recurring ? <T size={13} color={c.muted}>الزيارة المتكررة تسمح بالدخول عدة مرات خلال المدة المحددة.</T> : policy.data?.allow_multi_entry && <><T w="m">مرات الدخول</T><Wrap><Chip title="مرة واحدة" on={!multi} onPress={() => setMulti(false)} /><Chip title="عدة مرات" on={multi} onPress={() => setMulti(true)} /></Wrap></>}

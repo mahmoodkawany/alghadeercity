@@ -12,11 +12,11 @@ export default function Home() {
   const { t } = useTheme(), r = useRouter(), { me, alerts } = useSession(), { act, busy } = useAct(), unread = alerts.filter((a) => !a.read_at);
   const d = useQuery({ queryKey: ['dash'], refetchInterval: 20_000, enabled: !!me, queryFn: () => rpc<Dash>('guard_dashboard') });
   if (!me) return <Screen title="أمن مدينة الغدير" back={false}><Loading /></Screen>;
-  const ready = !me.blocked;
+  const onShift = !!me.shift && me.shift.gate_id === me.gate?.id, ready = !me.blocked && onShift;
   return <Screen title="أمن مدينة الغدير" back={false} refresh={() => void d.refetch()} right={<Pressable accessibilityRole="button" accessibilityLabel={`التنبيهات، ${unread.length} غير مقروءة`} onPress={() => r.push('/notices')} style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: unread.length ? t.gold : '#ffffff1c', alignItems: 'center', justifyContent: 'center' }}><Bell size={21} color={unread.length ? t.onGold : '#fff'} /></Pressable>}>
     <Card><T w="b" size={20}>{me.full_name}</T><T color={t.muted}>{me.gate ? me.gate.name : 'لم تُخصص لك بوابة'}</T><T color={t.muted}>المناوبة {shiftType[me.shift_type]} {hm(me.shift_start)}–{hm(me.shift_end)}</T><T w="m" color={me.shift ? status.green : t.gold}>{me.shift ? `في المناوبة منذ ${dateTimeAr(me.shift.started_at)}` : 'لم تبدأ مناوبتك'}</T></Card>
-    {me.blocked && me.blocked !== 'NOT_ON_SHIFT' && <Note tone="red">{errorMessage({ message: me.blocked })}</Note>}
-    {me.blocked === 'NOT_ON_SHIFT' && <Button title="ابدأ المناوبة" busy={busy} icon={Clock} onPress={() => void act(() => rpc('guard_start_shift'))} />}
+    {me.blocked && <Note tone="red">{errorMessage({ message: me.blocked })}</Note>}
+    {!me.blocked && !onShift && <Button title="ابدأ المناوبة" busy={busy} icon={Clock} onPress={() => void act(() => rpc('guard_start_shift'))} />}
     <Button big title="مسح QR" icon={QrCode} disabled={!ready} onPress={() => r.push('/scan')} />
     <Button title="تسجيل زائر دون تصريح" variant="ghost" icon={UserPlus} disabled={!ready} onPress={() => r.push('/walkin')} />
     <Button title="تسجيل خروج زائر" variant="ghost" icon={ExitIcon} disabled={!me.shift} onPress={() => r.push('/exit')} />

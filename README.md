@@ -50,3 +50,5 @@ npm run build:admin && npm run export:web -w @alghadeer/mobile -- --output-dir d
 npm run test:e2e              # يحتاج البوابة وnext start
 tests/local/backup-restore.sh # نسخ احتياطي واستعادة ومقارنة
 ```
+
+- الأمن والزوار: انظر `docs/admin-guide.md`. تطبيق الحراس في `apps/security`.

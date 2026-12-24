@@ -5,7 +5,7 @@ export async function rpc<T = unknown>(fn: string, args: Record<string, unknown>
 }
 export async function callFunction<T>(name: string, body: unknown): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession();
-  const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify(body) });
+  const r = await fetch(`/api/fn/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify(body) });
   const j = await r.json(); if (!r.ok) throw j; return j as T;
 }
 /** يفتح ملفاً خاصاً عبر رابط موقّع مؤقت. النافذة تُفتح قبل الطلب كي لا يحجبها المتصفح. */
