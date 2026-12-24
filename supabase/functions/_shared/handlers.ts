@@ -5,3 +5,4 @@ export { paymentWebhook } from '../payment-webhook/handler.ts';
 export { sandboxCheckout } from '../sandbox-checkout/handler.ts';
 export { pushDispatch } from '../push-dispatch/handler.ts';
 export { staffInvite } from '../staff-invite/handler.ts';
+export { guardAdmin } from '../guard-admin/handler.ts';

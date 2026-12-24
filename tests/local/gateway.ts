@@ -15,7 +15,7 @@ const sign = (c: object) => { const h = `${b64('{"alg":"HS256","typ":"JWT"}')}.$
 const verify = (t: string) => { const [h, p, s] = t.split('.'); if (!s || createHmac('sha256', SECRET).update(`${h}.${p}`).digest('base64url') !== s) return null; const c = JSON.parse(Buffer.from(p!, 'base64url').toString()); return c.exp && c.exp < Date.now() / 1000 ? null : c; };
 export const ANON = sign({ role: 'anon' }), SERVICE = sign({ role: 'service_role' });
 const envMap: Record<string, string> = { SUPABASE_URL: `http://127.0.0.1:${PORT}`, SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, PAYMENTS_SANDBOX_ENABLED: 'true', PAYMENTS_SANDBOX_SECRET: 'sandbox-local', CRON_SECRET: 'cron-local', EXPO_PUSH_URL: `http://127.0.0.1:${PORT}/fake-expo`, ALLOWED_ORIGINS: 'http://localhost:3000,http://localhost:8081', PUBLIC_SUPABASE_URL: `http://localhost:${PORT}` };
-const functions: Record<string, (r: Request) => Promise<Response>> = Object.fromEntries(Object.entries({ 'file-access': fns.fileAccess, 'payment-session': fns.paymentSession, 'payment-webhook': fns.paymentWebhook, 'sandbox-checkout': fns.sandboxCheckout, 'push-dispatch': fns.pushDispatch, 'staff-invite': fns.staffInvite }).map(([k, f]) => [k, f((e) => envMap[e])]));
+const functions: Record<string, (r: Request) => Promise<Response>> = Object.fromEntries(Object.entries({ 'file-access': fns.fileAccess, 'payment-session': fns.paymentSession, 'payment-webhook': fns.paymentWebhook, 'sandbox-checkout': fns.sandboxCheckout, 'push-dispatch': fns.pushDispatch, 'staff-invite': fns.staffInvite, 'guard-admin': fns.guardAdmin }).map(([k, f]) => [k, f((e) => envMap[e])]));
 
 type Claims = { role: string; sub?: string };
 async function asRole<T>(claims: Claims, headers: http.IncomingHttpHeaders, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
@@ -60,10 +60,11 @@ async function select(c: pg.PoolClient, table: string, q: URLSearchParams, count
   const total = count ? Number((await c.query(`select count(*) n from public.${id(table)}${w}`, vals)).rows[0].n) : null;
   return { rows, total };
 }
-async function session(uid: string) {
+type Amr = { method: string; timestamp: number }[];
+async function session(uid: string, amr: Amr = []) {
   const u = (await pool.query('select id,email,phone,raw_user_meta_data,created_at from auth.users where id=$1', [uid])).rows[0], exp = Math.floor(Date.now() / 1000) + 3600;
   const user = { id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, phone: u.phone, app_metadata: {}, user_metadata: u.raw_user_meta_data ?? {}, factors: [], created_at: u.created_at };
-  return { access_token: sign({ sub: uid, role: 'authenticated', aal: 'aal1', aud: 'authenticated', exp, amr: [], session_id: randomUUID() }), token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: `r.${sign({ sub: uid, role: 'refresh' })}`, user };
+  return { access_token: sign({ sub: uid, role: 'authenticated', aal: 'aal1', aud: 'authenticated', exp, amr, session_id: randomUUID() }), token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: `r.${sign({ sub: uid, role: 'refresh', amr })}`, user };
 }
 const otpAt = new Map<string, number>();
 export const pushLog = { count: 0, failNext: 0 };
@@ -85,8 +86,20 @@ const server = http.createServer(async (req, res) => {
     if (p === '/fake-expo') { if (pushLog.failNext > 0) { pushLog.failNext--; return send(503, {}); } const m = body(); pushLog.count += m.length; return send(200, { data: m.map((x: { to: string }) => x.to.includes('DeadToken') ? { status: 'error', details: { error: 'DeviceNotRegistered' } } : { status: 'ok', id: randomUUID() }) }); }
     if (p === '/auth/v1/token') {
       const b = body();
-      if (u.searchParams.get('grant_type') === 'password') { const r = await pool.query('select id from auth.users where email=$1 and encrypted_password = extensions.crypt($2, encrypted_password)', [b.email, b.password]); return r.rows[0] ? send(200, await session(r.rows[0].id)) : send(400, { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' }); }
-      const c = verify(String(b.refresh_token).slice(2)); return c ? send(200, await session(c.sub)) : send(400, { error_code: 'refresh_token_not_found', msg: 'x' });
+      if (u.searchParams.get('grant_type') === 'password') {
+        const col = b.phone ? 'phone' : 'email', r = await pool.query(`update auth.users set last_sign_in_at = now() where ${col}=$1 and encrypted_password = extensions.crypt($2, encrypted_password) returning id`, [b.phone ? String(b.phone).replace('+', '') : b.email, b.password]);
+        return r.rows[0] ? send(200, await session(r.rows[0].id, [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }])) : send(400, { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+      }
+      const c = verify(String(b.refresh_token).slice(2)); return c ? send(200, await session(c.sub, c.amr)) : send(400, { error_code: 'refresh_token_not_found', msg: 'x' });
+    }
+    if (p.startsWith('/auth/v1/admin/users')) {
+      if (claims?.role !== 'service_role') return send(403, {});
+      const uid = p.split('/')[5], b = body(), ph = b.phone ? String(b.phone).replace('+', '') : null;
+      try {
+        if (req.method === 'POST') { const r = await pool.query(`insert into auth.users(phone, phone_confirmed_at, aud, role, raw_user_meta_data, encrypted_password) values ($1, now(),'authenticated','authenticated',$2, extensions.crypt($3, extensions.gen_salt('bf'))) returning id`, [ph, b.user_metadata ?? {}, b.password]); return send(200, { id: r.rows[0].id }); }
+        if (req.method === 'PUT') { await pool.query(`update auth.users set phone = coalesce($2, phone), encrypted_password = case when $3::text is null then encrypted_password else extensions.crypt($3, extensions.gen_salt('bf')) end where id = $1`, [uid, ph, b.password ?? null]); return send(200, { id: uid }); }
+        if (req.method === 'DELETE') { await pool.query('delete from auth.users where id = $1', [uid]); return send(200, {}); }
+      } catch { return send(422, { msg: 'phone exists' }); }
     }
     if (p === '/auth/v1/otp') { const ph = body().phone.replace('+', ''); if (Date.now() - (otpAt.get(ph) ?? 0) < 1500) return send(429, { error_code: 'over_sms_send_rate_limit', msg: 'x' }); otpAt.set(ph, Date.now()); return send(200, {}); }
     if (p === '/auth/v1/verify') {
