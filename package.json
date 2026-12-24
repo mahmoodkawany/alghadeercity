@@ -22,7 +22,8 @@
     "test:unit": "node --test packages/shared/test/*.test.ts",
     "test:e2e": "node tests/e2e/run.ts",
     "test:e2e:services": "node tests/e2e/services.ts",
-    "build:admin": "npm run build -w @alghadeer/admin"
+    "build:admin": "npm run build -w @alghadeer/admin",
+    "dev:security": "npm run start -w @alghadeer/security"
   },
   "devDependencies": {
     "@types/node": "^22",
