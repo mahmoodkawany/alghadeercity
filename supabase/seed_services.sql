@@ -69,6 +69,8 @@ begin
   perform pg_temp.act(sm); perform public.publish_maintenance_notice(P, (select id from public.service_categories where project_id = P and key = 'plumbing'), null, 'صيانة خط الماء الرئيسي (تجريبي)', 'ينقطع الماء خلال هذه المدة. خزّن حاجتك مسبقاً.', now() + interval '2 days', now() + interval '2 days 4 hours');
   perform pg_temp.act(null); update public.notification_jobs j set status = 'no_device' from public.notifications n where n.id = j.notification_id and n.kind = 'service' and j.status = 'queued';
 end $$;
+-- الزيارات المنجزة تقع بين تقديم الطلب وإنجازه، لا في المستقبل
+update public.service_visits v set scheduled_at = date_trunc('hour', r.created_at) + interval '10 hours' from public.service_requests r where r.id = v.request_id and r.is_demo and v.status = 'done';
 -- مواءمة تواريخ الخط الزمني التجريبي مع تواريخ الطلبات
 alter table public.service_events disable trigger service_events_immutable;
 update public.service_events e set created_at = r.created_at + (coalesce(r.closed_at, least(now(), r.created_at + interval '2 days')) - r.created_at) * (x.rn - 1) / greatest(x.n - 1, 1) from (select id, request_id, row_number() over (partition by request_id order by id) rn, count(*) over (partition by request_id) n from public.service_events) x, public.service_requests r where x.id = e.id and r.id = x.request_id and r.is_demo;

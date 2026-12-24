@@ -6,7 +6,7 @@ max_rows = 1000
 major_version = 17
 [db.seed]
 enabled = true
-sql_paths = ["./seed.sql"]
+sql_paths = ["./seed.sql", "./seed_services.sql"]
 [auth]
 site_url = "http://localhost:3000"
 additional_redirect_urls = ["alghadeer://**"]

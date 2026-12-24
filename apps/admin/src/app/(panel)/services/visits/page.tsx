@@ -1,0 +1,16 @@
+'use client';
+import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useState } from 'react';
+import { dateAr, errorMessage, isoDate, servicePriority, timeAr, visitKind, visitStatus, type ServiceVisit } from '@alghadeer/shared';
+import { useApp } from '@/components/app';
+import { useServiceRefs } from '@/components/services';
+import { Badge, Button, Card, Empty, ErrorBox, PageHead, Select, Skeleton } from '@/components/ui';
+import { supabase } from '@/lib/supabase';
+const add = (d: string, n: number) => isoDate(new Date(new Date(`${d}T12:00:00+03:00`).getTime() + n * 864e5));
+export default function Visits() {
+  const { project, can } = useApp(), refs = useServiceRefs(), [from, setFrom] = useState(() => isoDate()), [tech, setTech] = useState(''), days = Array.from({ length: 7 }, (_, i) => add(from, i));
+  const q = useQuery({ queryKey: ['svc-visits', project.id, from, tech], queryFn: async () => { let b = supabase.from('v_service_visits').select('*').eq('project_id', project.id).gte('scheduled_at', `${from}T00:00:00+03:00`).lt('scheduled_at', `${add(from, 7)}T00:00:00+03:00`).neq('status', 'cancelled'); if (tech) b = b.eq('technician_id', tech); const { data, error } = await b.order('scheduled_at'); if (error) throw error; return data as ServiceVisit[]; } });
+  return <><PageHead title="المواعيد والزيارات الميدانية" sub={`من ${dateAr(from)} إلى ${dateAr(days[6])}`}><Button variant="ghost" onClick={() => setFrom(add(from, -7))}>الأسبوع السابق</Button><Button variant="ghost" onClick={() => setFrom(isoDate())}>اليوم</Button><Button variant="ghost" onClick={() => setFrom(add(from, 7))}>الأسبوع التالي</Button>{can('services.read') && <Select aria-label="الفني" className="!w-auto" value={tech} onChange={(e) => setTech(e.target.value)}><option value="">كل الفنيين</option>{refs.data?.techs.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</Select>}</PageHead>
+    {q.error ? <ErrorBox message={errorMessage(q.error)} retry={() => q.refetch()} /> : !q.data ? <Skeleton h={420} /> : !q.data.length ? <Card><Empty>لا زيارات في هذا الأسبوع. تُحدد المواعيد من صفحة الطلب.</Empty></Card> : <div className="grid gap-4">{days.map((d) => { const l = q.data.filter((v) => isoDate(v.scheduled_at) === d); return l.length > 0 && <Card key={d} title={`${new Intl.DateTimeFormat('ar', { weekday: 'long', timeZone: 'Asia/Baghdad' }).format(new Date(`${d}T12:00:00+03:00`))}، ${dateAr(d)}`}><ul className="divide-y divide-line">{l.map((v) => <li key={v.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3"><b className="n w-28">{timeAr(v.scheduled_at)} <span className="text-sm font-normal text-muted">{v.minutes} د</span></b><span className="min-w-52 grow"><Link href={`/services/requests/${v.request_id}`} className="n font-semibold underline decoration-line underline-offset-4">{v.request_code}</Link> {visitKind[v.kind]}، {v.category_name}<span className="block text-sm text-muted">القطعة {v.property_number}، قطاع {v.block_name}، {v.street_name}. {v.contact_name}</span></span><span>{v.technician_name ?? 'بلا فني محدد'}</span><Badge map={servicePriority} value={v.priority} /><Badge map={visitStatus} value={v.status} /></li>)}</ul></Card>; })}</div>}</>;
+}
