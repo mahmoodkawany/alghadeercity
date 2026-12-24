@@ -18,7 +18,7 @@
     "dev:mobile": "npm run start -w @alghadeer/mobile",
     "typecheck": "npm run typecheck -ws --if-present && tsc -p tests",
     "lint": "eslint .",
-    "test:db": "tests/local/reset.sh alghadeer_test && PGDATABASE=alghadeer_test node --test tests/db/*.test.ts",
+    "test:db": "tests/local/reset.sh alghadeer_test && PGDATABASE=alghadeer_test node --test --test-concurrency=1 tests/db/*.test.ts",
     "test:unit": "node --test packages/shared/test/*.test.ts",
     "test:e2e": "node tests/e2e/run.ts",
     "build:admin": "npm run build -w @alghadeer/admin"

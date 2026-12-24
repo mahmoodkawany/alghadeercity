@@ -7,4 +7,4 @@ q() { psql -v ON_ERROR_STOP=1 -q "$@"; }
 q -d postgres -c "drop database if exists $DB with (force)" -c "create database $DB"
 q -d "$DB" -f tests/local/bootstrap.sql
 for f in supabase/migrations/*.sql; do echo "→ $(basename "$f")"; q -d "$DB" -1 -f "$f"; done
-if [ "${SEED:-1}" = 1 ]; then echo "→ seed"; q -d "$DB" -1 -f supabase/seed.sql; fi
+if [ "${SEED:-1}" = 1 ]; then echo "→ seed"; q -d "$DB" -1 -f supabase/seed.sql; echo "→ seed_services"; PGOPTIONS="-c app.demo_password=Demo-12345!" q -d "$DB" -1 -f supabase/seed_services.sql; fi

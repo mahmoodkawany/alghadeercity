@@ -7,7 +7,7 @@ insert into public.app_settings(project_id, key, value, is_public, label_ar) sel
  ('verification.required_documents','["national_id_front","national_id_back","residence_card"]',true,'المستمسكات المطلوبة'),('contract.require_final_document','true',false,'اشتراط رفع العقد النهائي قبل البيع'),('finance.four_eyes','true',false,'اشتراط موظفَين مختلفين للتسجيل والاعتماد'),
  ('payments.online_methods','["sandbox"]',true,'قنوات الدفع الإلكتروني المفعلة'),('reminders.days_before','3',false,'التذكير قبل الاستحقاق (يوم)'),('reminders.overdue_every_days','7',false,'تكرار تنبيه المتأخر (يوم)'),('security.require_staff_mfa','false',false,'إلزام الموظفين بالتحقق الثنائي'),
  ('contact.phone','""',true,'هاتف الإدارة'),('contact.whatsapp','""',true,'رقم واتساب'),('contact.hours','""',true,'أوقات الدوام'),('legal.terms_version','"demo-1"',true,'إصدار الشروط')) x(k,v,p,l);
-insert into public.feature_flags values ('00000000-0000-4000-8000-000000000001','resident_services',false,'خدمات السكان والصيانة'),('00000000-0000-4000-8000-000000000001','management_fees',false,'رسوم الإدارة'),('00000000-0000-4000-8000-000000000001','local_ads',false,'الإعلانات المحلية');
+insert into public.feature_flags values ('00000000-0000-4000-8000-000000000001','resident_services',true,'خدمات السكان والصيانة'),('00000000-0000-4000-8000-000000000001','management_fees',false,'رسوم الإدارة'),('00000000-0000-4000-8000-000000000001','local_ads',false,'الإعلانات المحلية');
 
 create function pg_temp.mkuser(p_id uuid, p_name text, p_email text, p_phone text) returns void language plpgsql as $$
 begin
