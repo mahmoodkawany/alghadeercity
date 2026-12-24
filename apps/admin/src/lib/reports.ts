@@ -1,4 +1,4 @@
-import { contractStatus, dateAr, dateTimeAr, installmentStatus, label, methodLabel, paymentStatus, serviceCoverage, servicePriority, serviceReports, serviceStage, type Contract, type Installment, type Payment, type ServiceReport, type ServiceRequest } from '@alghadeer/shared';
+import { contractStatus, dateAr, dateTimeAr, installmentStatus, label, methodLabel, paymentStatus, serviceCoverage, servicePriority, serviceReports, serviceStage, type Contract, type Installment, type Payment, type ServiceReport, type ServiceRequest, securityReports, direction, denyReason, visitType, type AccessLog, type SecurityReport } from '@alghadeer/shared';
 import { serverClient } from './server';
 type Cell = string | number;
 export interface ReportData { title: string; columns: { label: string; width: number; numeric?: boolean }[]; rows: Cell[][]; totals: Cell[]; currency: string; project: string; range: string; isDemo: boolean }
@@ -6,12 +6,23 @@ const cols = (...c: [string, number, 1?][]) => c.map(([l, width, n]) => ({ label
 /** المصدر نفسه لملف Excel ولصفحة الطباعة، فيتطابق المجموع حتماً. الاستعلام بجلسة المستخدم، وRLS تطبق. */
 export async function loadReport(q: URLSearchParams): Promise<ReportData> {
   const sb = await serverClient(), project = q.get('project') ?? '', report = q.get('report') ?? '', from = q.get('from') ?? '', to = q.get('to') ?? '', method = q.get('method'), day = /^\d{4}-\d{2}-\d{2}$/;
-  if (!/^[0-9a-f-]{36}$/.test(project) || !['payments', 'contracts', 'overdue', 'upcoming', 'refunds', ...Object.keys(serviceReports)].includes(report) || (report !== 'overdue' && !(day.test(from) && day.test(to)))) throw new Error('INVALID_VALUE');
-  const svc = report in serviceReports, block = /^[0-9a-f-]{36}$/.test(q.get('block') ?? '') ? q.get('block') : null, log = svc ? await sb.rpc('log_service_export', { p_project: project, p_report: report, p_filters: { from, to, block } }) : await sb.rpc('log_export', { p_project: project, p_report: report, p_filters: { from, to, method } }); if (log.error) throw log.error;
+  if (!/^[0-9a-f-]{36}$/.test(project) || !['payments', 'contracts', 'overdue', 'upcoming', 'refunds', ...Object.keys(serviceReports), ...Object.keys(securityReports)].includes(report) || (report !== 'overdue' && !(day.test(from) && day.test(to)))) throw new Error('INVALID_VALUE');
+  const svc = report in serviceReports, sec = report in securityReports, block = /^[0-9a-f-]{36}$/.test(q.get('block') ?? '') ? q.get('block') : null, log = sec ? await sb.rpc('log_security_export', { p_project: project, p_report: report, p_format: q.get('format') ?? 'file', p_rows: 0 }) : svc ? await sb.rpc('log_service_export', { p_project: project, p_report: report, p_filters: { from, to, block } }) : await sb.rpc('log_export', { p_project: project, p_report: report, p_filters: { from, to, method } }); if (log.error) throw log.error;
   const pj = await sb.from('projects').select('*').eq('id', project).single(); if (pj.error) throw pj.error;
   const a = `${from}T00:00:00+03:00`, b = `${to}T23:59:59.999+03:00`;
   async function all<T>(build: (i: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> { const out: T[] = []; for (let i = 0; ; i += 1000) { const { data, error } = await build(i); if (error) throw error; out.push(...(data as T[])); if ((data as T[]).length < 1000) return out; } }
   const make = (title: string, columns: ReportData['columns'], rows: Cell[][]): ReportData => ({ title, columns, rows, totals: columns.map((c, i) => (i === 0 ? (columns.some((x) => x.numeric) ? 'المجموع' : `العدد ${rows.length}`) : c.numeric ? rows.reduce((s, r) => s + Number(r[i]), 0) : '')), currency: pj.data.currency, project: pj.data.name, isDemo: pj.data.is_demo, range: report === 'overdue' ? `حتى ${dateAr(new Date())}` : `من ${dateAr(from)} إلى ${dateAr(to)}` });
+  if (sec) {
+    const title = `تقرير ${securityReports[report]}`;
+    if (report === 'sec_log' || report === 'sec_denied') {
+      const d = await all<AccessLog>((i) => { let x = sb.from('v_access_logs').select('*').eq('project_id', project).gte('at', a).lte('at', b); if (report === 'sec_denied') x = x.eq('direction', 'denied'); return x.order('at').order('id').range(i, i + 999); });
+      return make(title, cols(['الوقت', 24], ['العملية', 10], ['الزائر', 22], ['العدد', 8, 1], ['القطعة', 9], ['نوع الزيارة', 18], ['المركبة', 14], ['التصريح', 16], ['البوابة', 18], ['الحارس', 20], ['سبب الرفض', 26]), d.map((r) => [dateTimeAr(r.at), label(direction, r.direction)[0], r.visitor_name, r.visitors, r.property_number ?? '', r.visit_type ? visitType[r.visit_type] ?? '' : '', r.plate ?? '', r.code ?? '', r.gate_name, r.guard_name ?? '', r.deny_reason ? denyReason[r.deny_reason] ?? r.deny_reason : '']));
+    }
+    const x = await sb.rpc('get_security_report', { p_project: project, p_from: from, p_to: to }); if (x.error) throw x.error; const d = x.data as SecurityReport;
+    if (report === 'sec_daily') return make(title, cols(['اليوم', 16], ['الزوار', 10, 1], ['الدخول', 10, 1], ['الخروج', 10, 1], ['الرفض', 10, 1]), d.daily.map((r) => [dateAr(r.day), r.visitors, r.entries, r.exits, r.denied]));
+    if (report === 'sec_gates') return make(title, cols(['البوابة', 26], ['الدخول', 10, 1], ['الخروج', 10, 1], ['الرفض', 10, 1]), d.gates.map((r) => [r.name, r.entries, r.exits, r.denied]));
+    return make(title, cols(['الحارس', 24], ['الرقم الوظيفي', 14], ['العمليات', 11, 1], ['الرفض', 10, 1]), d.guards.map((r) => [r.name, r.employee_no, r.operations, r.denied]));
+  }
   if (svc) {
     const title = `تقرير ${serviceReports[report]}`;
     if (['svc_requests', 'svc_warranty', 'svc_ratings', 'svc_costs'].includes(report)) {

@@ -1,0 +1,29 @@
+// الأمن والزوار: تسميات وأنواع مشتركة بين تطبيق السكان وتطبيق الحراس واللوحة
+import type { Tone } from './labels.ts';
+type L = Record<string, [string, Tone]>;
+export const visitType: Record<string, string> = { family: 'زيارة عائلية', friends: 'زيارة أصدقاء', delivery: 'توصيل طلبات', maintenance: 'فني صيانة', domestic: 'عامل منزلي', driver: 'سائق خاص', group: 'زيارة جماعية', recurring: 'زيارة متكررة', walkin: 'دون تصريح مسبق' };
+export const gateKind: Record<string, string> = { main: 'رئيسية', secondary: 'فرعية', service: 'خدمات' };
+export const shiftType: Record<string, string> = { morning: 'صباحية', evening: 'مسائية', night: 'ليلية', custom: 'مخصصة' };
+export const direction: L = { in: ['دخول', 'success'], out: ['خروج', 'info'], denied: ['رفض', 'danger'] };
+export const approvalState: L = { pending: ['بانتظار الساكن', 'warning'], approved: ['وافق الساكن', 'success'], rejected: ['رفض الساكن', 'danger'], expired: ['انتهت المهلة', 'neutral'], used: ['دخل', 'neutral'], cancelled: ['ألغاه الحارس', 'neutral'] };
+export const incidentKind: Record<string, string> = { suspicious: 'اشتباه', dispute: 'مشادة', damage: 'ضرر بالبوابة', emergency: 'طارئ', other: 'أخرى' };
+export const denyReason: Record<string, string> = {
+  NOT_FOUND: 'رمز غير معروف', CANCELLED: 'التصريح ملغى', REJECTED: 'رفضته الإدارة', EXPIRED: 'انتهت صلاحية التصريح', NOT_YET: 'لم يبدأ وقت التصريح', USED_UP: 'استُعمل التصريح',
+  WRONG_GATE: 'غير مسموح من هذه البوابة', HOST_NOT_AUTHORIZED: 'المضيف لم يعد مخولاً', BLOCKED: 'الزائر محجوب، راجع الإدارة', REVIEW: 'بانتظار مراجعة الإدارة',
+};
+export interface ScanResult { result: 'green' | 'yellow' | 'red'; mode: 'entry' | 'exit'; reason: string | null; code?: string; entry_id?: string | null; pass_id?: string; visitor_name?: string; visitors?: number; plate?: string | null; visit_type?: string; valid_from?: string | null; valid_to?: string; host?: string; note?: string | null; property?: string; block?: string; street?: string | null; gate_name?: string | null }
+export interface Gate { id: string; project_id: string; name: string; number: number; kind: string; is_open: boolean; lng: number | null; lat: number | null; opens_at: string | null; closes_at: string | null; note: string; guards: number; guard_names: string | null; on_shift: number; entries: number; exits: number }
+export interface Guard { id: string; full_name: string; phone: string; employee_no: string; photo_path: string | null; shift_type: string; shift_start: string; shift_end: string; is_active: boolean; admin_notes: string; last_login_at: string | null; gate_id: string | null; gate_name: string | null; on_shift: boolean }
+export interface AccessLog { id: string; direction: string; visitor_name: string; visitors: number; plate: string | null; visit_type: string | null; deny_reason: string | null; at: string; gate_name: string; guard_name: string | null; property_number: string | null; property_id: string | null; code: string | null; inside: boolean }
+export interface Approval { id: string; code: string; visitor_name: string; visitors: number; plate: string | null; reason: string; state: string; status: string; created_at: string; expires_at: string; property_number: string; property_id: string; gate_name: string; guard_name: string | null; decided_name: string | null; decision_note: string | null }
+export interface VisitorPolicy { max_valid_hours: number; max_recurring_days: number; allow_multi_entry: boolean; review_above_persons: number; review_all: boolean; approval_minutes: number; enforce_shift_hours: boolean; shift_grace_minutes: number; max_passes_per_day: number }
+/** الوقت المخزن HH:MM:SS يُعرض HH:MM */
+export const hm = (t: string | null | undefined) => (t ? t.slice(0, 5) : '—');
+export const securityReports: Record<string, string> = { sec_daily: 'الزوار اليومي', sec_log: 'الدخول والخروج', sec_gates: 'استعمال البوابات', sec_guards: 'عمليات الحراس', sec_denied: 'التصاريح المرفوضة' };
+export interface SecurityReport { daily: { day: string; entries: number; exits: number; denied: number; visitors: number }[]; gates: { name: string; entries: number; exits: number; denied: number }[]; types: { type: string; total: number }[]; denials: { reason: string; total: number }[]; guards: { name: string; employee_no: string; operations: number; denied: number }[] }
+export interface SecurityDashboard { visitors_today: number; visitors_month: number; entries_today: number; exits_today: number; denied_month: number; inside_now: number; pending_approvals: number; pending_passes: number; active_guards: number; on_shift: number; open_gates: number; open_incidents: number; avg_minutes: number; by_gate: { name: string; total: number }[] }
+export const securityAction: Record<string, string> = {
+  'guard.created': 'إنشاء حساب حارس', 'guard.updated': 'تعديل حارس', 'guard.enabled': 'تفعيل حارس', 'guard.disabled': 'تعطيل حارس', 'guard.gate_changed': 'تغيير بوابة حارس', 'guard.sessions_revoked': 'إنهاء جلسات حارس', 'guard.credentials_changed': 'تغيير بيانات دخول حارس', 'gate.saved': 'حفظ بوابة',
+  'security.scan': 'مسح تصريح', 'security.entry': 'تسجيل دخول', 'security.exit': 'تسجيل خروج', 'security.walkin_requested': 'طلب دخول دون تصريح', 'security.shift_started': 'بدء مناوبة', 'security.shift_ended': 'إنهاء مناوبة', 'security.shift_closed_by_admin': 'إنهاء مناوبة من الإدارة', 'security.incident': 'بلاغ أمني', 'security.incident_resolved': 'معالجة بلاغ', 'security.instruction_sent': 'إرسال تعليمات', 'security.policy_saved': 'تعديل سياسة الزيارات', 'security.report_exported': 'تصدير تقرير أمني', 'security.manual_check': 'تحقق يدوي من الإدارة',
+  'visitor.created': 'إصدار تصريح', 'visitor.cancelled': 'إلغاء تصريح', 'visitor.approved': 'موافقة الإدارة على تصريح', 'visitor.rejected': 'رفض الإدارة لتصريح', 'visitor.walkin_approved': 'موافقة الساكن على دخول', 'visitor.walkin_rejected': 'رفض الساكن دخولاً', 'visitor.blocked': 'حجب زائر', 'visitor.unblocked': 'رفع حجب زائر',
+};

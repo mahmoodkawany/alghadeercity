@@ -4,7 +4,7 @@ import * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { boundsOf, facilityFill, fillByHeat, fillByStatus, layersFC, mapColors, propertiesFC, type Bounds, type MapLayer, type MapProperty } from '@alghadeer/shared';
 maplibregl.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
-export function PlotMap({ properties, layers, selected, onSelect, heat, draw, onDraw, className = 'h-[560px]' }: { properties: MapProperty[]; layers: MapLayer[]; selected?: string | null; onSelect?: (id: string) => void; heat?: Map<string, number>; draw?: [number, number][] | null; onDraw?: (p: [number, number][]) => void; className?: string }) {
+export function PlotMap({ properties, layers, selected, onSelect, heat, draw, onDraw, pins, className = 'h-[560px]' }: { properties: MapProperty[]; layers: MapLayer[]; selected?: string | null; onSelect?: (id: string) => void; heat?: Map<string, number>; draw?: [number, number][] | null; onDraw?: (p: [number, number][]) => void; pins?: { lng: number; lat: number; label: string; off?: boolean }[]; className?: string }) {
   const el = useRef<HTMLDivElement>(null), map = useRef<maplibregl.Map | null>(null), ready = useRef(false), fitted = useRef(false), last = useRef({ properties, layers, selected, heat, draw, onSelect, onDraw });
   last.current = { properties, layers, selected, heat, draw, onSelect, onDraw };
   const sync = () => { const m = map.current; if (!m || !ready.current) return; const s = last.current, src = (id: string) => m.getSource(id) as maplibregl.GeoJSONSource;
@@ -28,6 +28,7 @@ export function PlotMap({ properties, layers, selected, onSelect, heat, draw, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(sync, [properties, layers, selected, heat, draw]);
+  useEffect(() => { const m = map.current; if (!m || !pins) return; const list = pins.map((p) => { const d = document.createElement('div'); d.textContent = p.label; d.className = `rounded-full border-2 border-gold px-2.5 py-1 text-sm font-bold shadow ${p.off ? 'bg-bad text-white' : 'bg-navy text-white'}`; return new maplibregl.Marker({ element: d }).setLngLat([p.lng, p.lat]).addTo(m); }); return () => list.forEach((x) => x.remove()); }, [pins]);
   useEffect(() => focus(500), [selected]);
   return <div className={`relative overflow-hidden rounded-xl border border-line ${className}`}><div ref={el} className="h-full w-full" role="application" aria-label="خريطة القطع. استعمل الجدول للوصول بلوحة المفاتيح." /></div>;
 }

@@ -1,0 +1,10 @@
+'use client';
+import { useQuery } from '@tanstack/react-query';
+import { type VisitorPolicy } from '@alghadeer/shared';
+import { useAction, useApp } from '@/components/app';
+import { Card, Form, PageHead, Skeleton } from '@/components/ui';
+import { rpc, supabase } from '@/lib/supabase';
+export default function Policy() {
+  const { project } = useApp(), run = useAction(), q = useQuery({ queryKey: ['policy', project.id], queryFn: async () => { const { data, error } = await supabase.from('visitor_policies').select('*').eq('project_id', project.id).single(); if (error) throw error; return data as VisitorPolicy; } }), p = q.data;
+  return <><PageHead title="سياسة الزيارات" sub="رقم هاتف الأمن وتعليمات انقطاع الاتصال تُعدّل من «الإعدادات»" /><Card className="max-w-2xl">{!p ? <Skeleton h={400} /> : <Form fields={[{ name: 'h', label: 'أقصى مدة للتصريح (ساعة)', type: 'number', min: 1, initial: p.max_valid_hours }, { name: 'd', label: 'أقصى مدة للزيارة المتكررة (يوم)', type: 'number', min: 1, initial: p.max_recurring_days }, { name: 'multi', label: 'السماح بالدخول عدة مرات بالتصريح الواحد', type: 'checkbox', initial: p.allow_multi_entry }, { name: 'persons', label: 'مراجعة الإدارة إن زاد عدد الأشخاص على', type: 'number', min: 1, initial: p.review_above_persons }, { name: 'all', label: 'كل تصريح يحتاج موافقة الإدارة', type: 'checkbox', initial: p.review_all }, { name: 'am', label: 'مهلة رد الساكن على زائر دون تصريح (دقيقة)', type: 'number', min: 2, initial: p.approval_minutes }, { name: 'shift', label: 'منع الحارس من العمل خارج وقت مناوبته', type: 'checkbox', initial: p.enforce_shift_hours }, { name: 'grace', label: 'السماح قبل المناوبة وبعدها (دقيقة)', type: 'number', min: 0, initial: p.shift_grace_minutes }, { name: 'daily', label: 'أقصى تصاريح للساكن في اليوم', type: 'number', min: 1, initial: p.max_passes_per_day }]} submit="حفظ السياسة" onSubmit={(v) => run(() => rpc('save_visitor_policy', { p_project: project.id, p_max_hours: v.h, p_max_days: v.d, p_multi: v.multi, p_review_persons: v.persons, p_review_all: v.all, p_approval_minutes: v.am, p_enforce_shift: v.shift, p_grace: v.grace, p_daily: v.daily }), 'حُفظت السياسة')} />}</Card></>;
+}

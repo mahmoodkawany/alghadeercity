@@ -337,7 +337,7 @@ create or replace function public.cancel_visitor_pass(p_pass uuid) returns void 
 declare u uuid := app.require_user(); v public.visitor_passes;
 begin
   select * into v from public.visitor_passes where id = p_pass for update;
-  if v.id is null or not (v.requester_id = u or v.property_id = any(app.my_owned_properties())) or v.status not in ('pending','approved') then raise exception 'NOT_FOUND' using errcode='P0002'; end if;
+  if v.id is null or not (v.requester_id = u or v.property_id = any(app.my_owned_properties()) or app.has_perm(v.project_id,'security.manage')) or v.status not in ('pending','approved') then raise exception 'NOT_FOUND' using errcode='P0002'; end if;
   update public.visitor_passes set status = 'cancelled' where id = v.id;
   perform app.notify(v.requester_id, v.project_id, 'security', 'أُلغي تصريح الزائر', v.visitor_name, '/visitors', 'cancel:' || v.id);
   perform app.audit(v.project_id, 'visitor.cancelled', 'visitor_pass', v.id::text, v.code);
@@ -539,6 +539,24 @@ begin
   perform app.audit(pr.project_id, 'resident.invite_' || case when p_allow then 'allowed' else 'revoked' end, 'property', p_property::text, pr.number, null, jsonb_build_object('user', p_user));
 end $$;
 
+create function public.end_guard_shift(p_shift uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare s public.guard_shifts;
+begin
+  select * into s from public.guard_shifts where id = p_shift for update; perform app.require_perm(s.project_id, 'security.manage');
+  if s.ended_at is not null then perform app.fail('INVALID_TRANSITION'); end if;
+  update public.guard_shifts set ended_at = now(), end_reason = 'admin' where id = s.id;
+  perform app.notify(s.guard_id, s.project_id, 'security', 'أنهت الإدارة مناوبتك', 'ابدأ مناوبة جديدة عند الحاجة.', '/shift');
+  perform app.audit(s.project_id, 'security.shift_closed_by_admin', 'guard_shift', s.id::text);
+end $$;
+
+-- سجل عمليات الحراس من سجل التدقيق، لمن يرى الأمن دون بقية السجل
+create function public.security_operations(p_project uuid, p_limit int default 100) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform app.require_perm(p_project, 'security.read');
+  return coalesce((select jsonb_agg(x order by x.id desc) from (select id, created_at, actor_label, action, target_label, reason, result from public.audit_logs
+    where project_id = p_project and (action like 'security.%' or action like 'guard.%' or action like 'gate.%' or action like 'visitor.%') order by id desc limit least(greatest(p_limit,1),500)) x), '[]');
+end $$;
+
 create function public.security_house(p_property uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare pr public.properties;
 begin
@@ -657,6 +675,6 @@ do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in (
     'guard_me','guard_start_shift','guard_end_shift','guard_shift_history','guard_dashboard','guard_scan','guard_confirm_entry','guard_confirm_exit','guard_inside','guard_find_property','guard_request_entry','guard_approvals','guard_cancel_request','guard_confirm_walkin','guard_history','guard_report_incident',
     'create_visitor_pass','request_visitor_pass','cancel_visitor_pass','decide_visitor_pass','use_visitor_pass','decide_walkin','my_visit_places','public_pass',
-    'save_gate','register_guard','discard_new_guard_user','update_guard','assign_guard_gate','set_guard_active','revoke_guard_sessions','check_guard_credentials_change','guard_credentials_changed','save_visitor_policy','set_visitor_blocked','send_guard_instruction','resolve_incident','set_resident_invite','security_house','security_dashboard','get_security_report','log_security_export','authorize_file_access') loop
+    'save_gate','register_guard','discard_new_guard_user','update_guard','assign_guard_gate','set_guard_active','revoke_guard_sessions','check_guard_credentials_change','guard_credentials_changed','save_visitor_policy','set_visitor_blocked','send_guard_instruction','resolve_incident','set_resident_invite','security_house','end_guard_shift','security_operations','security_dashboard','get_security_report','log_security_export','authorize_file_access') loop
     execute format('revoke execute on function %s from public, anon', f.sig); execute format('grant execute on function %s to authenticated', f.sig); end loop; end $$;
 grant execute on function public.public_pass(text) to anon;

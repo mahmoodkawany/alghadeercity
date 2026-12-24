@@ -10,4 +10,4 @@ export async function proxy(req: NextRequest) {
   if (user && path === '/login') return NextResponse.redirect(new URL('/', req.url));
   return res;
 }
-export const config = { matcher: ['/((?!_next|verify|maplibre|map-fonts|.*\\.(?:svg|png|ico|js|css)$).*)'] };
+export const config = { matcher: ['/((?!_next|verify|pass/|maplibre|map-fonts|.*\\.(?:svg|png|ico|js|css)$).*)'] };

@@ -9,7 +9,7 @@ export async function callFunction<T>(name: string, body: unknown): Promise<T> {
   const j = await r.json(); if (!r.ok) throw j; return j as T;
 }
 /** يفتح ملفاً خاصاً عبر رابط موقّع مؤقت. النافذة تُفتح قبل الطلب كي لا يحجبها المتصفح. */
-export async function openFile(kind: 'verification' | 'proof' | 'document' | 'service', id: string, action: 'view' | 'download' = 'view') {
+export async function openFile(kind: 'verification' | 'proof' | 'document' | 'service' | 'guard', id: string, action: 'view' | 'download' = 'view') {
   const w = window.open('', '_blank'); if (w) w.opener = null;
   try { const { url } = await callFunction<{ url: string }>('file-access', { kind, id, action }); if (w) w.location.href = url; else window.location.href = url; } catch (e) { w?.close(); throw e; }
 }
